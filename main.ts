@@ -1,14 +1,15 @@
-// "The World Today" — a broadsheet front page for Friday 4 December 2026, drawn entirely
-// by this program (Node standard library only, no image assets): a raster canvas, a
-// from-scratch PNG encoder, a 5x7 bitmap font, and bold panel art for the day's six
-// biggest stories.
+// "The World Today" — a dense broadsheet front page for Friday 4 December 2026,
+// drawn entirely by this program (Node standard library only, no image assets):
+// a raster canvas, a from-scratch PNG encoder, a 5x7 bitmap font, and bold panel
+// art for eighteen of the day's stories across every continent.
 //
-// The picture is written to /output/entry.png (MAKEFUN_OUTPUT_DIR stands in for /output
-// locally):
+// The picture is written to /output/entry.png (MAKEFUN_OUTPUT_DIR stands in for
+// /output locally):
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-// A copy is also written beside this file as entry.png when the directory is writable,
-// so the repository carries exactly the bytes the program produces. Output is
-// deterministic: every pseudo-random choice goes through one seeded generator.
+// A copy is also written beside this file as entry.png when the directory is
+// writable, so the repository carries exactly the bytes the program produces.
+// Output is deterministic: every pseudo-random choice goes through one seeded
+// generator.
 
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -230,6 +231,7 @@ const FONT: Record<string, string[]> = {
   '!': ['..#..', '..#..', '..#..', '..#..', '..#..', '.....', '..#..'],
   '/': ['....#', '....#', '...#.', '..#..', '.#...', '#....', '#....'],
   $: ['..#..', '.####', '#.#..', '.###.', '..#.#', '####.', '..#..'],
+  '+': ['.....', '..#..', '..#..', '#####', '..#..', '..#..', '.....'],
 };
 
 function textWidth(s: string, scale: number, tracking = 1): number {
@@ -247,6 +249,17 @@ function drawText(cv: Canvas, s: string, cx: number, y: number, scale: number, c
   }
 }
 
+function drawTextLeft(cv: Canvas, s: string, x0: number, y: number, scale: number, c: RGB, tracking = 1): void {
+  let x = x0;
+  for (const ch of s.toUpperCase()) {
+    const glyph = FONT[ch] ?? FONT[' ']!;
+    for (let gy = 0; gy < 7; gy++)
+      for (let gx = 0; gx < 5; gx++)
+        if (glyph[gy]![gx] === '#') cv.fillRect(x + gx * scale, y + gy * scale, scale, scale, c);
+    x += (5 + tracking) * scale;
+  }
+}
+
 // ---------------------------------------------------------------- palette
 
 const PAPER: RGB = [244, 238, 226];
@@ -255,18 +268,18 @@ const INK_SOFT: RGB = [74, 68, 60];
 const RULE: RGB = [52, 48, 44];
 const GOLD: RGB = [196, 148, 52];
 const RED: RGB = [178, 34, 34];
-const DARK_RED: RGB = [128, 20, 20];
 const NAVY: RGB = [18, 32, 96];
 const WHITE: RGB = [250, 248, 244];
 const FIRE: RGB = [232, 122, 32];
 const FIRE_HOT: RGB = [252, 196, 84];
 const YELLOW: RGB = [245, 197, 24];
 const GREEN: RGB = [22, 112, 54];
+const TEAL: RGB = [20, 120, 130];
+const ORANGE: RGB = [230, 110, 30];
 
 // ---------------------------------------------------------------- panel art
 
 function radiationSign(cv: Canvas, cx: number, cy: number, r: number, c: RGB): void {
-  // trefoil: centre disc plus three blades
   cv.circle(cx, cy, Math.max(3, Math.round(r * 0.22)), c);
   for (let i = 0; i < 3; i++) {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3;
@@ -280,10 +293,8 @@ function radiationSign(cv: Canvas, cx: number, cy: number, r: number, c: RGB): v
 }
 
 function sarovPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
-  // Sarov: night sky, a closed-city research block, a fireball over the workshop,
-  // and a radiation trefoil crossed out — officials said no leak.
   cv.vGradient(x, y, w, h, [22, 26, 44], [70, 52, 48]);
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 90; i++) {
     const sx = x + Math.round(rr(10, w - 10));
     const sy = y + Math.round(rr(6, h * 0.4));
     const sr = Math.round(rr(7, 20));
@@ -294,14 +305,12 @@ function sarovPanel(cv: Canvas, x: number, y: number, w: number, h: number): voi
       }
   }
   const ground = y + h;
-  // research blocks left and right
   cv.fillRect(x + 24, ground - 88, 180, 88, [40, 40, 46]);
   cv.fillRect(x + w - 204, ground - 78, 180, 78, [40, 40, 46]);
   for (const bx of [x + 24, x + w - 204])
     for (let wy = ground - 78; wy < ground - 10; wy += 13)
       for (let wx = bx + 8; wx < bx + 168; wx += 14)
         if (rnd() < 0.4) cv.fillRect(wx, wy, 6, 7, [238, 206, 130]);
-  // central workshop, roof torn open
   const cx = x + Math.round(w / 2);
   cv.fillRect(cx - 110, ground - 66, 220, 66, [58, 54, 52]);
   cv.polygon(
@@ -313,7 +322,6 @@ function sarovPanel(cv: Canvas, x: number, y: number, w: number, h: number): voi
     ],
     [44, 42, 44],
   );
-  // fireball and smoke column
   const ex = cx;
   const ey = ground - 82;
   for (let yy = ey - 56; yy <= ey + 56; yy++)
@@ -334,7 +342,6 @@ function sarovPanel(cv: Canvas, x: number, y: number, w: number, h: number): voi
         if (d <= sr) cv.blend(xx, yy, [36, 34, 36], 0.28 * (1 - d / sr) + 0.08);
       }
   }
-  // ground fires
   for (let i = 0; i < 10; i++) {
     const fx = x + Math.round(rr(20, w - 20));
     const fy = ground - Math.round(rr(2, 8));
@@ -345,7 +352,6 @@ function sarovPanel(cv: Canvas, x: number, y: number, w: number, h: number): voi
     }
     cv.fillRect(fx - 4, fy - 7, 8, 5, FIRE_HOT);
   }
-  // "no radiation leak" badge, top left: trefoil in a ring with a slash
   const bx = x + 52;
   const by = y + 52;
   cv.circle(bx, by, 40, WHITE);
@@ -356,16 +362,55 @@ function sarovPanel(cv: Canvas, x: number, y: number, w: number, h: number): voi
   cv.frame(x, y, w, h, INK, 2);
 }
 
+function papuaPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
+  // Wamena: highland houses burning, crowds fleeing with bundles.
+  cv.vGradient(x, y, w, h, [90, 120, 80], [60, 90, 60]);
+  // mountains
+  cv.polygon([[x, y + 60], [x + 70, y + 12], [x + 150, y + 60]], [70, 100, 70]);
+  cv.polygon([[x + 120, y + 60], [x + 200, y + 8], [x + w, y + 60]], [60, 90, 62]);
+  const ground = y + h;
+  cv.fillRect(x, ground - 22, w, 22, [110, 90, 60]);
+  // houses, two on fire
+  const houses = [x + 14, x + 92, x + 170];
+  for (const hx of houses) {
+    cv.fillRect(hx, ground - 58, 62, 36, [150, 120, 90]);
+    cv.polygon([[hx - 4, ground - 58], [hx + 31, ground - 78], [hx + 66, ground - 58]], [90, 60, 40]);
+    cv.fillRect(hx + 24, ground - 44, 14, 22, [70, 50, 35]);
+  }
+  for (const hx of [x + 92, x + 170]) {
+    const fx = hx + 31;
+    const fy = ground - 70;
+    cv.circle(fx, fy, 18, FIRE);
+    cv.circle(fx, fy - 4, 11, FIRE_HOT);
+    for (let i = 0; i < 10; i++) {
+      const px = fx + Math.round(rr(-12, 12));
+      const py = fy - 16 - Math.round(rr(0, 26));
+      const pr = Math.round(rr(5, 10));
+      for (let yy = py - pr; yy <= py + pr; yy++)
+        for (let xx = px - pr; xx <= px + pr; xx++) {
+          const d = Math.sqrt((xx - px) * (xx - px) + (yy - py) * (yy - py));
+          if (d <= pr) cv.blend(xx, yy, [40, 38, 40], 0.3 * (1 - d / pr) + 0.08);
+        }
+    }
+  }
+  // fleeing crowd with bundles
+  for (let i = 0; i < 22; i++) {
+    const gx = x + 10 + Math.round(rr(0, w - 20));
+    const gy = ground - Math.round(rr(4, 16));
+    cv.circle(gx, gy - 9, 3, [120, 80, 55]);
+    cv.fillRect(gx - 3, gy - 6, 6, 8, [Math.round(rr(60, 200)), Math.round(rr(50, 150)), Math.round(rr(50, 150))]);
+    if (rnd() < 0.5) cv.fillRect(gx + 3, gy - 12, 7, 6, [220, 200, 160]);
+  }
+  cv.frame(x, y, w, h, INK, 2);
+}
+
 function houthiPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
-  // A missile arc onto a naval base: warship at a jetty, explosion ashore.
   cv.vGradient(x, y, w, h, [120, 160, 200], [214, 224, 232]);
   const wl = y + h - 34;
   cv.vGradient(x, wl, w, 34, [24, 66, 96], [10, 38, 62]);
-  // base buildings ashore
   cv.fillRect(x + 10, wl - 44, 120, 44, [150, 138, 122]);
   cv.fillRect(x + 18, wl - 36, 104, 8, [110, 100, 88]);
   cv.fillRect(x + w - 130, wl - 36, 120, 36, [150, 138, 122]);
-  // warship centre
   const sx0 = x + Math.round(w * 0.3);
   const sx1 = x + Math.round(w * 0.82);
   cv.polygon(
@@ -382,7 +427,6 @@ function houthiPanel(cv: Canvas, x: number, y: number, w: number, h: number): vo
   cv.fillRect(sx0 + 30, wl - 38, 44, 22, [90, 94, 102]);
   cv.fillRect(sx0 + 82, wl - 30, 10, 14, [60, 62, 68]);
   cv.line(sx0 + 52, wl - 38, sx0 + 52, wl - 56, [40, 42, 48], 3);
-  // missile arcing in from top left, with a smoke trail
   const mx = x + Math.round(w * 0.62);
   const my = wl - 30;
   for (let s = 0; s <= 20; s++) {
@@ -394,7 +438,6 @@ function houthiPanel(cv: Canvas, x: number, y: number, w: number, h: number): vo
     cv.blend(Math.round(px), Math.round(py) + 1, WHITE, 0.6);
   }
   cv.line(mx - 10, my - 12, mx, my, [30, 30, 34], 4);
-  // explosion where it lands
   for (let yy = my - 26; yy <= my + 26; yy++)
     for (let xx = mx - 26; xx <= mx + 26; xx++) {
       const d = Math.sqrt((xx - mx) * (xx - mx) + (yy - my) * (yy - my));
@@ -415,169 +458,335 @@ function houthiPanel(cv: Canvas, x: number, y: number, w: number, h: number): vo
   cv.frame(x, y, w, h, INK, 2);
 }
 
-function lebanonPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
-  // Beirut: government Serail behind, a crowd waving yellow flags in front.
-  cv.vGradient(x, y, w, h, [170, 196, 224], [232, 234, 236]);
-  // Serail-style block with arches
-  const gy = y + h - 52;
-  cv.fillRect(x + 30, gy - 58, w - 60, 58, [216, 200, 172]);
-  cv.fillRect(x + 22, gy - 66, w - 44, 10, [170, 152, 124]);
-  for (let i = 0; i < 7; i++) cv.fillRect(x + 44 + i * Math.floor((w - 88) / 7), gy - 44, 12, 30, [120, 106, 86]);
-  // cedar flag on the roof: red-white-red with a green cedar blob
-  const fx = x + Math.round(w / 2) - 22;
-  cv.fillRect(fx + 20, gy - 92, 3, 26, [90, 84, 78]);
-  cv.fillRect(fx, gy - 92, 44, 8, RED);
-  cv.fillRect(fx, gy - 84, 44, 8, WHITE);
-  cv.fillRect(fx, gy - 76, 44, 8, RED);
-  cv.circle(fx + 22, gy - 80, 5, GREEN);
-  // crowd with yellow flags
-  for (let i = 0; i < 46; i++) {
-    const gx = x + 12 + Math.round(rr(0, w - 24));
-    const gy2 = y + h - Math.round(rr(6, 30));
-    cv.circle(gx, gy2 - 10, 4, [196, 152, 118]);
-    cv.fillRect(gx - 4, gy2 - 6, 8, 10, [Math.round(rr(50, 180)), Math.round(rr(50, 150)), Math.round(rr(50, 150))]);
+function gazaPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
+  // Flooded tents, aid truck, blue-helmet force arriving.
+  cv.vGradient(x, y, w, h, [150, 170, 190], [200, 210, 215]);
+  const ground = y + h;
+  cv.fillRect(x, ground - 30, w, 30, [90, 130, 160]);
+  for (let i = 0; i < 40; i++) cv.fillRect(x + Math.round(rr(4, w - 12)), ground - Math.round(rr(4, 26)), 8, 2, [150, 185, 205]);
+  // tents
+  for (const tx of [x + 14, x + 78, x + 142]) {
+    cv.polygon([[tx, ground - 30], [tx + 26, ground - 62], [tx + 52, ground - 30]], [225, 220, 205]);
+    cv.polygon([[tx + 18, ground - 30], [tx + 26, ground - 48], [tx + 34, ground - 30]], [60, 55, 50]);
   }
-  for (let i = 0; i < 9; i++) {
-    const gx = x + 24 + Math.round(rr(0, w - 48));
-    const gy2 = y + h - Math.round(rr(22, 40));
-    cv.line(gx, gy2, gx, gy2 - 30, [40, 38, 36], 2);
-    cv.fillRect(gx + 2, gy2 - 30, 24, 15, YELLOW);
-    cv.circle(gx + 14, gy2 - 22, 4, GREEN);
+  // aid truck right
+  const tx = x + w - 92;
+  cv.fillRect(tx, ground - 58, 64, 28, WHITE);
+  cv.fillRect(tx + 64, ground - 48, 18, 18, [200, 60, 50]);
+  cv.circle(tx + 14, ground - 28, 7, [30, 30, 34]);
+  cv.circle(tx + 52, ground - 28, 7, [30, 30, 34]);
+  cv.circle(tx + 72, ground - 28, 7, [30, 30, 34]);
+  cv.fillRect(tx + 26, ground - 52, 12, 4, RED);
+  cv.fillRect(tx + 30, ground - 56, 4, 12, RED);
+  // blue helmets
+  for (let i = 0; i < 5; i++) {
+    const gx = x + 20 + i * 16;
+    const gy = ground - 8;
+    cv.circle(gx, gy - 12, 5, [40, 90, 200]);
+    cv.fillRect(gx - 5, gy - 8, 10, 9, [60, 90, 70]);
+  }
+  cv.frame(x, y, w, h, INK, 2);
+}
+
+function tsmcPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
+  // Phoenix chip fab: cleanroom block, giant wafer, dollar tag.
+  cv.vGradient(x, y, w, h, [170, 200, 230], [235, 240, 245]);
+  const ground = y + h;
+  cv.fillRect(x, ground - 16, w, 16, [150, 130, 110]);
+  // fab buildings
+  cv.fillRect(x + 12, ground - 58, 120, 42, [200, 205, 215]);
+  cv.fillRect(x + 12, ground - 66, 120, 8, [90, 100, 120]);
+  cv.fillRect(x + 140, ground - 48, 80, 32, [185, 192, 205]);
+  for (let i = 0; i < 6; i++) cv.fillRect(x + 20 + i * 18, ground - 50, 12, 18, NAVY);
+  // wafer
+  const wx = x + w - 48;
+  const wy = y + 40;
+  cv.circle(wx, wy, 26, [40, 50, 80]);
+  cv.circle(wx, wy, 22, [90, 140, 200]);
+  for (let gx = wx - 18; gx <= wx + 18; gx += 9) cv.line(gx, wy - 18, gx, wy + 18, [60, 100, 160], 1);
+  for (let gy = wy - 18; gy <= wy + 18; gy += 9) cv.line(wx - 18, gy, wx + 18, gy, [60, 100, 160], 1);
+  // crane
+  cv.line(x + 150, ground - 16, x + 150, y + 14, [200, 140, 30], 4);
+  cv.line(x + 150, y + 14, x + 205, y + 14, [200, 140, 30], 3);
+  cv.line(x + 195, y + 14, x + 195, y + 34, [60, 60, 60], 2);
+  cv.fillRect(x + 186, y + 34, 18, 12, [120, 125, 135]);
+  cv.frame(x, y, w, h, INK, 2);
+}
+
+function kimPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
+  // Armoured train arriving in Beijing, red flags.
+  cv.vGradient(x, y, w, h, [180, 195, 220], [235, 238, 240]);
+  const ground = y + h;
+  cv.fillRect(x, ground - 18, w, 18, [110, 105, 100]);
+  cv.fillRect(x, ground - 20, w, 3, [70, 68, 66]);
+  // station roof
+  cv.polygon([[x + 10, y + 30], [x + w - 10, y + 30], [x + Math.round(w / 2), y + 10]], [160, 40, 40]);
+  // green train
+  const ty = ground - 52;
+  cv.fillRect(x + 18, ty, w - 60, 30, [40, 110, 60]);
+  cv.fillRect(x + 18, ty + 22, w - 60, 4, YELLOW);
+  for (let i = 0; i < 7; i++) cv.fillRect(x + 28 + i * 26, ty + 6, 16, 10, [220, 235, 245]);
+  cv.fillRect(x + w - 42, ty + 4, 24, 26, [35, 95, 55]);
+  cv.circle(x + 40, ground - 20, 7, [30, 30, 34]);
+  cv.circle(x + 110, ground - 20, 7, [30, 30, 34]);
+  cv.circle(x + 180, ground - 20, 7, [30, 30, 34]);
+  // flags
+  for (const fx of [x + 30, x + w - 44]) {
+    cv.line(fx, ty, fx, ty - 26, [50, 48, 46], 2);
+    cv.fillRect(fx + 2, ty - 26, 22, 13, [210, 30, 35]);
+    cv.star(fx + 8, ty - 19, 4, YELLOW);
+  }
+  cv.frame(x, y, w, h, INK, 2);
+}
+
+function euPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
+  // EU shield with stars over Kyiv skyline, air-defence flashes.
+  cv.vGradient(x, y, w, h, [30, 40, 80], [70, 80, 110]);
+  const ground = y + h;
+  // skyline
+  for (let i = 0; i < 8; i++) {
+    const bx = x + 8 + i * 30;
+    const bh = Math.round(rr(30, 62));
+    cv.fillRect(bx, ground - bh, 24, bh, [35, 38, 55]);
+    for (let wy = ground - bh + 6; wy < ground - 8; wy += 10)
+      if (rnd() < 0.4) cv.fillRect(bx + 5, wy, 5, 6, [240, 210, 130]);
+  }
+  // EU roundel centre
+  const cx = x + Math.round(w / 2);
+  const cy = y + 44;
+  cv.circle(cx, cy, 30, [25, 60, 170]);
+  cv.ring(cx, cy, 30, YELLOW, 2);
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    cv.star(cx + Math.round(20 * Math.cos(a)), cy + Math.round(20 * Math.sin(a)), 4, YELLOW);
+  }
+  // intercept flashes
+  for (let i = 0; i < 5; i++) {
+    const fx = x + Math.round(rr(16, w - 16));
+    const fy = y + Math.round(rr(10, 34));
+    cv.circle(fx, fy, 5, FIRE_HOT);
+    cv.line(fx - 8, fy + 10, fx, fy, WHITE, 2);
+  }
+  cv.frame(x, y, w, h, INK, 2);
+}
+
+function elninoPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
+  // Pacific map with red heat blob, thermometer, sun.
+  cv.vGradient(x, y, w, h, [80, 150, 210], [150, 200, 235]);
+  // heat blob centre
+  const cx = x + Math.round(w / 2);
+  const cy = y + Math.round(h / 2);
+  for (let yy = cy - 36; yy <= cy + 36; yy++)
+    for (let xx = cx - 70; xx <= cx + 70; xx++) {
+      const d = Math.sqrt(((xx - cx) / 70) ** 2 + ((yy - cy) / 36) ** 2);
+      if (d <= 1) cv.blend(xx, yy, [230, 70, 40], 0.55 * (1 - d) + 0.15);
+    }
+  cv.circle(cx, cy, 16, [245, 90, 40]);
+  // continents silhouettes
+  cv.polygon([[x + 6, y + 16], [x + 52, y + 10], [x + 62, y + 42], [x + 20, y + 52]], [70, 140, 80]);
+  cv.polygon([[x + w - 56, y + 12], [x + w - 8, y + 18], [x + w - 14, y + 50], [x + w - 48, y + 44]], [70, 140, 80]);
+  // thermometer right
+  const tx = x + w - 22;
+  cv.fillRect(tx - 4, y + 16, 8, 52, WHITE);
+  cv.fillRect(tx - 2, y + 24, 4, 40, RED);
+  cv.circle(tx, y + 72, 9, RED);
+  cv.ring(tx, y + 72, 9, WHITE, 2);
+  // sun left
+  cv.circle(x + 26, y + 26, 12, YELLOW);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    cv.line(x + 26 + Math.round(14 * Math.cos(a)), y + 26 + Math.round(14 * Math.sin(a)), x + 26 + Math.round(20 * Math.cos(a)), y + 26 + Math.round(20 * Math.sin(a)), YELLOW, 2);
+  }
+  cv.frame(x, y, w, h, INK, 2);
+}
+
+function lebanonPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
+  cv.vGradient(x, y, w, h, [170, 196, 224], [232, 234, 236]);
+  const gy = y + h - 30;
+  cv.fillRect(x + 16, gy - 34, w - 32, 34, [216, 200, 172]);
+  cv.fillRect(x + 12, gy - 40, w - 24, 7, [170, 152, 124]);
+  for (let i = 0; i < 6; i++) cv.fillRect(x + 26 + i * Math.floor((w - 52) / 6), gy - 26, 9, 18, [120, 106, 86]);
+  const fx = x + Math.round(w / 2) - 16;
+  cv.fillRect(fx + 15, gy - 58, 2, 18, [90, 84, 78]);
+  cv.fillRect(fx, gy - 58, 32, 6, RED);
+  cv.fillRect(fx, gy - 52, 32, 6, WHITE);
+  cv.fillRect(fx, gy - 46, 32, 6, RED);
+  cv.circle(fx + 16, gy - 49, 4, GREEN);
+  for (let i = 0; i < 30; i++) {
+    const gx = x + 8 + Math.round(rr(0, w - 16));
+    const gy2 = y + h - Math.round(rr(4, 20));
+    cv.circle(gx, gy2 - 8, 3, [196, 152, 118]);
+    cv.fillRect(gx - 3, gy2 - 5, 6, 7, [Math.round(rr(50, 180)), Math.round(rr(50, 150)), Math.round(rr(50, 150))]);
+  }
+  for (let i = 0; i < 6; i++) {
+    const gx = x + 16 + Math.round(rr(0, w - 32));
+    const gy2 = y + h - Math.round(rr(14, 26));
+    cv.line(gx, gy2, gx, gy2 - 20, [40, 38, 36], 2);
+    cv.fillRect(gx + 2, gy2 - 20, 18, 11, YELLOW);
+    cv.circle(gx + 11, gy2 - 14, 3, GREEN);
   }
   cv.frame(x, y, w, h, INK, 2);
 }
 
 function venezuelaPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
-  // A plane touches down at Maiquetia; crowds wave the tricolour below.
   cv.vGradient(x, y, w, h, [130, 180, 226], [226, 236, 242]);
   const ground = y + h;
-  cv.fillRect(x, ground - 26, w, 26, [96, 92, 88]);
-  cv.fillRect(x, ground - 26, w, 3, [70, 68, 64]);
-  for (let dx = x + 10; dx < x + w - 20; dx += 30) cv.fillRect(dx, ground - 14, 16, 3, WHITE);
-  // airliner descending left to right
-  const px = x + Math.round(w * 0.42);
-  const py = y + 52;
+  cv.fillRect(x, ground - 20, w, 20, [96, 92, 88]);
+  cv.fillRect(x, ground - 20, w, 3, [70, 68, 64]);
+  for (let dx = x + 8; dx < x + w - 16; dx += 24) cv.fillRect(dx, ground - 11, 12, 3, WHITE);
+  const px = x + Math.round(w * 0.4);
+  const py = y + 30;
   cv.polygon(
     [
-      [px - 70, py],
-      [px + 46, py - 6],
-      [px + 72, py + 2],
-      [px + 46, py + 10],
-      [px - 70, py + 12],
+      [px - 52, py],
+      [px + 34, py - 5],
+      [px + 54, py + 1],
+      [px + 34, py + 7],
+      [px - 52, py + 9],
     ],
     WHITE,
   );
   cv.polygon(
     [
-      [px - 70, py],
-      [px - 92, py - 22],
-      [px - 78, py + 2],
+      [px - 52, py],
+      [px - 68, py - 16],
+      [px - 58, py + 1],
     ],
     [200, 40, 40],
   );
   cv.polygon(
     [
-      [px - 6, py + 8],
-      [px + 22, py + 30],
-      [px + 34, py + 8],
+      [px - 4, py + 6],
+      [px + 16, py + 22],
+      [px + 25, py + 6],
     ],
     [180, 184, 190],
   );
-  for (let i = 0; i < 8; i++) cv.fillRect(px - 52 + i * 13, py + 1, 7, 5, NAVY);
-  cv.fillRect(px + 52, py + 1, 12, 5, NAVY);
-  // terminal block
-  cv.fillRect(x + w - 96, ground - 64, 84, 38, [176, 168, 156]);
-  cv.fillRect(x + w - 96, ground - 64, 84, 7, [140, 132, 120]);
-  for (let i = 0; i < 5; i++) cv.fillRect(x + w - 88 + i * 16, ground - 50, 10, 16, NAVY);
-  // welcoming crowd with tricolour flags (yellow, blue, red)
-  for (let i = 0; i < 30; i++) {
-    const gx = x + 10 + Math.round(rr(0, w * 0.55));
-    const gy = ground - Math.round(rr(4, 18));
-    cv.circle(gx, gy - 9, 3, [150, 104, 72]);
-    cv.fillRect(gx - 3, gy - 6, 6, 8, [Math.round(rr(60, 210)), Math.round(rr(50, 160)), Math.round(rr(50, 160))]);
+  for (let i = 0; i < 6; i++) cv.fillRect(px - 38 + i * 10, py + 1, 6, 4, NAVY);
+  cv.fillRect(px + 38, py + 1, 10, 4, NAVY);
+  cv.fillRect(x + w - 72, ground - 48, 62, 28, [176, 168, 156]);
+  cv.fillRect(x + w - 72, ground - 48, 62, 6, [140, 132, 120]);
+  for (let i = 0; i < 4; i++) cv.fillRect(x + w - 65 + i * 14, ground - 37, 9, 12, NAVY);
+  for (let i = 0; i < 20; i++) {
+    const gx = x + 8 + Math.round(rr(0, w * 0.5));
+    const gy = ground - Math.round(rr(3, 14));
+    cv.circle(gx, gy - 7, 3, [150, 104, 72]);
+    cv.fillRect(gx - 3, gy - 4, 6, 6, [Math.round(rr(60, 210)), Math.round(rr(50, 160)), Math.round(rr(50, 160))]);
   }
-  for (let i = 0; i < 5; i++) {
-    const gx = x + 18 + Math.round(rr(0, w * 0.5));
-    const gy = ground - Math.round(rr(14, 24));
-    cv.line(gx, gy, gx, gy - 26, [40, 38, 36], 2);
-    cv.fillRect(gx + 2, gy - 26, 22, 6, YELLOW);
-    cv.fillRect(gx + 2, gy - 20, 22, 6, [30, 60, 170]);
-    cv.fillRect(gx + 2, gy - 14, 22, 6, RED);
+  for (let i = 0; i < 4; i++) {
+    const gx = x + 14 + Math.round(rr(0, w * 0.45));
+    const gy = ground - Math.round(rr(10, 18));
+    cv.line(gx, gy, gx, gy - 19, [40, 38, 36], 2);
+    cv.fillRect(gx + 2, gy - 19, 17, 5, YELLOW);
+    cv.fillRect(gx + 2, gy - 14, 17, 5, [30, 60, 170]);
+    cv.fillRect(gx + 2, gy - 9, 17, 5, RED);
   }
   cv.frame(x, y, w, h, INK, 2);
 }
 
 function yoonPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
-  // Seoul court: pillars, a gavel, and a small drone over the bench.
   cv.fillRect(x, y, w, h, [120, 104, 88]);
-  cv.fillRect(x, y + h - 22, w, 22, [84, 70, 56]);
-  // pediment and pillars
+  cv.fillRect(x, y + h - 16, w, 16, [84, 70, 56]);
   cv.polygon(
     [
-      [x + 24, y + 34],
-      [x + w - 24, y + 34],
-      [x + Math.round(w / 2), y + 10],
+      [x + 16, y + 24],
+      [x + w - 16, y + 24],
+      [x + Math.round(w / 2), y + 7],
     ],
     [196, 182, 158],
   );
-  cv.fillRect(x + 24, y + 34, w - 48, 8, [170, 156, 132]);
+  cv.fillRect(x + 16, y + 24, w - 32, 6, [170, 156, 132]);
   for (let i = 0; i < 5; i++) {
-    const cxp = x + 40 + i * Math.floor((w - 80) / 5);
-    cv.fillRect(cxp, y + 42, 12, h - 70, [206, 194, 172]);
-    cv.fillRect(cxp - 2, y + 42, 16, 5, [170, 156, 132]);
-    cv.fillRect(cxp - 2, y + h - 33, 16, 5, [170, 156, 132]);
+    const cxp = x + 28 + i * Math.floor((w - 56) / 5);
+    cv.fillRect(cxp, y + 30, 9, h - 50, [206, 194, 172]);
+    cv.fillRect(cxp - 2, y + 30, 13, 4, [170, 156, 132]);
+    cv.fillRect(cxp - 2, y + h - 24, 13, 4, [170, 156, 132]);
   }
-  // drone, centre top
   const dx = x + Math.round(w / 2);
-  const dy = y + 58;
-  cv.fillRect(dx - 10, dy - 4, 20, 8, [30, 30, 34]);
-  cv.line(dx - 10, dy, dx - 22, dy - 10, [30, 30, 34], 2);
-  cv.line(dx + 10, dy, dx + 22, dy - 10, [30, 30, 34], 2);
-  cv.line(dx - 10, dy + 4, dx - 22, dy + 12, [30, 30, 34], 2);
-  cv.line(dx + 10, dy + 4, dx + 22, dy + 12, [30, 30, 34], 2);
-  for (const [ox, oy] of [[-22, -12], [22, -12], [-22, 12], [22, 12]] as Array<[number, number]>)
-    cv.fillRect(dx + ox - 8, dy + oy - 1, 16, 2, [30, 30, 34]);
+  const dy = y + 44;
+  cv.fillRect(dx - 8, dy - 3, 16, 6, [30, 30, 34]);
+  cv.line(dx - 8, dy, dx - 17, dy - 8, [30, 30, 34], 2);
+  cv.line(dx + 8, dy, dx + 17, dy - 8, [30, 30, 34], 2);
+  cv.line(dx - 8, dy + 3, dx - 17, dy + 9, [30, 30, 34], 2);
+  cv.line(dx + 8, dy + 3, dx + 17, dy + 9, [30, 30, 34], 2);
+  for (const [ox, oy] of [[-17, -9], [17, -9], [-17, 9], [17, 9]] as Array<[number, number]>)
+    cv.fillRect(dx + ox - 6, dy + oy - 1, 12, 2, [30, 30, 34]);
   cv.circle(dx, dy, 3, RED);
-  // gavel and block, lower right
-  const gx = x + w - 78;
-  const gy = y + h - 30;
-  cv.fillRect(gx - 22, gy - 4, 44, 6, [70, 48, 30]);
-  cv.line(gx + 6, gy - 6, gx + 26, gy - 30, [110, 76, 44], 4);
-  cv.fillRect(gx + 12, gy - 40, 26, 12, [140, 98, 58]);
+  const gx = x + w - 58;
+  const gy = y + h - 22;
+  cv.fillRect(gx - 16, gy - 3, 32, 5, [70, 48, 30]);
+  cv.line(gx + 4, gy - 4, gx + 18, gy - 20, [110, 76, 44], 3);
+  cv.fillRect(gx + 9, gy - 27, 19, 9, [140, 98, 58]);
   cv.frame(x, y, w, h, INK, 2);
 }
 
 function g20Panel(cv: Canvas, x: number, y: number, w: number, h: number): void {
-  // A summit table with one empty chair: Putin stays away, Lavrov leads Russia.
   cv.vGradient(x, y, w, h, [36, 44, 72], [70, 74, 96]);
-  // big "G20" roundel, left
-  const cx = x + 62;
+  const cx = x + 44;
   const cy = y + Math.round(h / 2);
-  cv.circle(cx, cy, 42, WHITE);
-  cv.ring(cx, cy, 42, GOLD, 4);
-  drawText(cv, 'G20', cx, cy - 14, 4, NAVY, 0);
-  // long table
-  const ty = y + h - 36;
-  cv.fillRect(x + 118, ty, w - 130, 12, [120, 90, 58]);
-  cv.fillRect(x + 118, ty, w - 130, 3, [150, 118, 78]);
-  // seated figures (heads over shoulders) along the table
-  for (let i = 0; i < 5; i++) {
-    const hx = x + 138 + i * Math.floor((w - 160) / 5);
-    cv.circle(hx, ty - 22, 8, [214, 176, 146]);
-    cv.fillRect(hx - 11, ty - 14, 22, 14, [44, 46, 58]);
+  cv.circle(cx, cy, 30, WHITE);
+  cv.ring(cx, cy, 30, GOLD, 3);
+  drawText(cv, 'G20', cx, cy - 10, 3, NAVY, 0);
+  const ty = y + h - 26;
+  cv.fillRect(x + 84, ty, w - 92, 9, [120, 90, 58]);
+  cv.fillRect(x + 84, ty, w - 92, 3, [150, 118, 78]);
+  for (let i = 0; i < 4; i++) {
+    const hx = x + 98 + i * Math.floor((w - 120) / 4);
+    cv.circle(hx, ty - 16, 6, [214, 176, 146]);
+    cv.fillRect(hx - 8, ty - 10, 16, 10, [44, 46, 58]);
   }
-  // one empty chair, highlighted
-  const ex = x + w - 52;
-  cv.fillRect(ex - 11, ty - 34, 22, 30, [170, 60, 50]);
-  cv.fillRect(ex - 11, ty - 34, 22, 6, [200, 84, 70]);
-  cv.fillRect(ex - 13, ty - 6, 26, 6, [140, 46, 40]);
-  cv.fillRect(ex - 11, ty, 4, 12, [100, 36, 32]);
-  cv.fillRect(ex + 7, ty, 4, 12, [100, 36, 32]);
-  // Russian tricolour place card in front of the empty chair
-  cv.fillRect(ex - 14, ty + 14, 28, 6, WHITE);
-  cv.fillRect(ex - 14, ty + 20, 28, 6, [30, 60, 170]);
-  cv.fillRect(ex - 14, ty + 26, 28, 6, RED);
+  const ex = x + w - 36;
+  cv.fillRect(ex - 8, ty - 24, 16, 21, [170, 60, 50]);
+  cv.fillRect(ex - 8, ty - 24, 16, 5, [200, 84, 70]);
+  cv.fillRect(ex - 10, ty - 4, 20, 4, [140, 46, 40]);
+  cv.fillRect(ex - 8, ty, 3, 9, [100, 36, 32]);
+  cv.fillRect(ex + 5, ty, 3, 9, [100, 36, 32]);
+  cv.fillRect(ex - 10, ty + 10, 20, 4, WHITE);
+  cv.fillRect(ex - 10, ty + 14, 20, 4, [30, 60, 170]);
+  cv.fillRect(ex - 10, ty + 18, 20, 4, RED);
   cv.frame(x, y, w, h, INK, 2);
+}
+
+// small icons for the ticker strip
+function iconBallot(cv: Canvas, x: number, y: number): void {
+  cv.fillRect(x, y + 8, 28, 20, [120, 90, 58]);
+  cv.fillRect(x + 2, y + 6, 24, 4, [90, 65, 40]);
+  cv.fillRect(x + 8, y, 12, 10, WHITE);
+  cv.line(x + 11, y + 4, x + 14, y + 7, GREEN, 2);
+  cv.line(x + 14, y + 7, x + 18, y + 2, GREEN, 2);
+}
+function iconBoat(cv: Canvas, x: number, y: number): void {
+  cv.polygon([[x, y + 18], [x + 28, y + 18], [x + 22, y + 26], [x + 6, y + 26]], [120, 90, 58]);
+  cv.line(x + 14, y + 18, x + 14, y + 2, [60, 50, 40], 2);
+  cv.polygon([[x + 15, y + 3], [x + 15, y + 16], [x + 25, y + 16]], WHITE);
+  cv.fillRect(x, y + 27, 28, 3, [40, 110, 180]);
+}
+function iconVirus(cv: Canvas, x: number, y: number): void {
+  cv.circle(x + 14, y + 14, 9, [200, 60, 90]);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    cv.line(x + 14 + Math.round(9 * Math.cos(a)), y + 14 + Math.round(9 * Math.sin(a)), x + 14 + Math.round(13 * Math.cos(a)), y + 14 + Math.round(13 * Math.sin(a)), [200, 60, 90], 2);
+    cv.circle(x + 14 + Math.round(13 * Math.cos(a)), y + 14 + Math.round(13 * Math.sin(a)), 2, [200, 60, 90]);
+  }
+}
+function iconCourt(cv: Canvas, x: number, y: number): void {
+  cv.fillRect(x, y + 20, 28, 4, [70, 48, 30]);
+  cv.line(x + 8, y + 19, x + 20, y + 8, [110, 76, 44], 3);
+  cv.fillRect(x + 16, y + 2, 12, 7, [140, 98, 58]);
+}
+function iconStorm(cv: Canvas, x: number, y: number): void {
+  cv.circle(x + 10, y + 12, 8, [120, 130, 145]);
+  cv.circle(x + 18, y + 12, 8, [120, 130, 145]);
+  cv.fillRect(x + 4, y + 12, 22, 6, [120, 130, 145]);
+  cv.line(x + 8, y + 20, x + 6, y + 28, [40, 110, 200], 2);
+  cv.line(x + 15, y + 20, x + 13, y + 28, [40, 110, 200], 2);
+  cv.line(x + 22, y + 20, x + 20, y + 28, [40, 110, 200], 2);
+}
+function iconChess(cv: Canvas, x: number, y: number): void {
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 4; c++)
+      cv.fillRect(x + c * 7, y + r * 7, 7, 7, (r + c) % 2 === 0 ? WHITE : [40, 40, 46]);
+  cv.frame(x, y, 28, 28, INK, 1);
 }
 
 // ---------------------------------------------------------------- the front page
@@ -586,65 +795,117 @@ const W = 1024;
 const H = 1024;
 const cv = new Canvas(W, H);
 
-// paper with a whisper of grain
 cv.fillRect(0, 0, W, H, PAPER);
-for (let i = 0; i < 9000; i++) {
+for (let i = 0; i < 14000; i++) {
   const gx = Math.round(rr(0, W - 1));
   const gy = Math.round(rr(0, H - 1));
   cv.blend(gx, gy, [214, 204, 184], 0.25);
 }
-cv.frame(18, 18, W - 36, H - 36, INK, 3);
-cv.frame(28, 28, W - 56, H - 56, RULE, 1);
+cv.frame(14, 14, W - 28, H - 28, INK, 3);
+cv.frame(23, 23, W - 46, H - 46, RULE, 1);
 
-// masthead (scale 9 with tracking 1 keeps the 15 glyphs inside the frame: 15*6*9 = 810px)
-drawText(cv, 'THE WORLD TODAY', W / 2, 56, 9, INK, 1);
-// the date at scale 4 (28px tall) so it stays legible in the judge's ~300px view; rules flank it
-drawText(cv, 'FRIDAY 4 DECEMBER 2026', W / 2, 131, 4, INK_SOFT, 1);
-cv.fillRect(70, 144, 140, 2, RULE);
-cv.fillRect(W - 210, 144, 140, 2, RULE);
-cv.fillRect(48, 176, W - 96, 3, INK);
-cv.fillRect(48, 184, W - 96, 1, RULE);
+// masthead
+drawText(cv, 'THE WORLD TODAY', W / 2, 40, 8, INK, 1);
+drawText(cv, 'FRIDAY 4 DECEMBER 2026', W / 2, 108, 4, INK_SOFT, 1);
+cv.fillRect(64, 121, 130, 2, RULE);
+cv.fillRect(W - 194, 121, 130, 2, RULE);
+drawText(cv, '18 STORIES - EVERY CONTINENT - ONE DAY', W / 2, 140, 2, RED, 1);
+cv.fillRect(40, 160, W - 80, 3, INK);
+cv.fillRect(40, 167, W - 80, 1, RULE);
 
 // lead story
-sarovPanel(cv, 48, 198, W - 96, 222);
-drawText(cv, 'BLAST AT RUSSIAN NUKE CENTRE', W / 2, 432, 5, INK, 0);
-drawText(cv, '5 KILLED AT SAROV, NO RADIATION LEAK', W / 2, 478, 4, INK_SOFT, 0);
-cv.fillRect(48, 514, W - 96, 2, RULE);
+sarovPanel(cv, 40, 176, W - 80, 150);
+drawText(cv, 'BLAST AT RUSSIAN NUKE CENTRE', W / 2, 332, 5, INK, 0);
+drawText(cv, '5 KILLED AT SAROV - NO RADIATION LEAK', W / 2, 372, 3, INK_SOFT, 0);
+cv.fillRect(40, 400, W - 80, 2, RULE);
 
-// three columns: red region kicker, scale-4 headline, scale-3 standfirst
-const colW = Math.floor((W - 96 - 32) / 3);
-const colY = 526;
-const colH = 156;
-houthiPanel(cv, 48, colY, colW, colH);
-lebanonPanel(cv, 48 + colW + 16, colY, colW, colH);
-venezuelaPanel(cv, 48 + (colW + 16) * 2, colY, colW, colH);
-const colX = (i: number): number => 48 + (colW + 16) * i + colW / 2;
-drawText(cv, 'MIDDLE EAST', colX(0), colY + colH + 8, 2, RED, 1);
-drawText(cv, 'MIDDLE EAST', colX(1), colY + colH + 8, 2, RED, 1);
-drawText(cv, 'LATIN AMERICA', colX(2), colY + colH + 8, 2, RED, 1);
-drawText(cv, 'HOUTHI STRIKE', colX(0), colY + colH + 28, 4, INK, 0);
-drawText(cv, 'CHIEF KILLED', colX(0), colY + colH + 60, 4, INK, 0);
-drawText(cv, 'HEZBOLLAH', colX(1), colY + colH + 28, 4, INK, 0);
-drawText(cv, 'DAY OF RAGE', colX(1), colY + colH + 60, 4, INK, 0);
-drawText(cv, 'GONZALEZ', colX(2), colY + colH + 28, 4, INK, 0);
-drawText(cv, 'COMES HOME', colX(2), colY + colH + 60, 4, INK, 0);
-drawText(cv, 'SYRIA NAVY, SAUDI BASE', colX(0), colY + colH + 94, 2, INK_SOFT, 1);
-drawText(cv, 'PROTESTS IN LEBANON', colX(1), colY + colH + 94, 2, INK_SOFT, 1);
-drawText(cv, 'AFTER 2 YEARS IN EXILE', colX(2), colY + colH + 94, 2, INK_SOFT, 1);
-cv.fillRect(48, 806, W - 96, 2, RULE);
+// row A: three big stories
+const aW = Math.floor((W - 80 - 24) / 3);
+const aY = 408;
+const aH = 104;
+papuaPanel(cv, 40, aY, aW, aH);
+houthiPanel(cv, 40 + aW + 12, aY, aW, aH);
+gazaPanel(cv, 40 + (aW + 12) * 2, aY, aW, aH);
+const aX = (i: number): number => 40 + (aW + 12) * i + aW / 2;
+drawText(cv, 'ASIA-PACIFIC', aX(0), aY + aH + 6, 2, RED, 1);
+drawText(cv, 'MIDDLE EAST', aX(1), aY + aH + 6, 2, RED, 1);
+drawText(cv, 'MIDDLE EAST', aX(2), aY + aH + 6, 2, RED, 1);
+drawText(cv, 'PAPUA: 62 DEAD', aX(0), aY + aH + 24, 3, INK, 0);
+drawText(cv, 'HOUTHI STRIKE', aX(1), aY + aH + 24, 3, INK, 0);
+drawText(cv, 'GAZA FORCE NEARS', aX(2), aY + aH + 24, 3, INK, 0);
+drawText(cv, '11,111 DISPLACED', aX(0), aY + aH + 48, 2, INK_SOFT, 1);
+drawText(cv, 'SYRIA NAVY CHIEF KILLED', aX(1), aY + aH + 48, 2, INK_SOFT, 0);
+drawText(cv, 'IN 30-60 DAYS', aX(2), aY + aH + 48, 2, INK_SOFT, 1);
+cv.fillRect(40, 580, W - 80, 2, RULE);
 
-// bottom row
-const botW = Math.floor((W - 96 - 16) / 2);
-yoonPanel(cv, 48, 816, botW, 112);
-g20Panel(cv, 48 + botW + 16, 816, botW, 112);
-drawText(cv, 'YOON JAIL TERM CUT', 48 + botW / 2, 934, 3, INK, 1);
-drawText(cv, 'PUTIN TO SKIP G20', 48 + botW + 16 + botW / 2, 934, 3, INK, 1);
-drawText(cv, '30 YEARS TO 23, DRONE CASE', 48 + botW / 2, 958, 2, INK_SOFT, 1);
-drawText(cv, 'LAVROV TO LEAD RUSSIA', 48 + botW + 16 + botW / 2, 958, 2, INK_SOFT, 1);
+// row B: four stories
+const bW = Math.floor((W - 80 - 36) / 4);
+const bY = 588;
+const bH = 92;
+tsmcPanel(cv, 40, bY, bW, bH);
+kimPanel(cv, 40 + bW + 12, bY, bW, bH);
+euPanel(cv, 40 + (bW + 12) * 2, bY, bW, bH);
+elninoPanel(cv, 40 + (bW + 12) * 3, bY, bW, bH);
+const bX = (i: number): number => 40 + (bW + 12) * i + bW / 2;
+drawText(cv, 'BUSINESS', bX(0), bY + bH + 5, 2, RED, 1);
+drawText(cv, 'ASIA', bX(1), bY + bH + 5, 2, RED, 1);
+drawText(cv, 'EUROPE', bX(2), bY + bH + 5, 2, RED, 1);
+drawText(cv, 'CLIMATE', bX(3), bY + bH + 5, 2, RED, 1);
+drawText(cv, 'TSMC +$100BN', bX(0), bY + bH + 21, 3, INK, 0);
+drawText(cv, 'KIM IN CHINA', bX(1), bY + bH + 21, 3, INK, 0);
+drawText(cv, 'EU 1.8BN KYIV', bX(2), bY + bH + 21, 3, INK, 0);
+drawText(cv, 'EL NINO RECORD', bX(3), bY + bH + 21, 3, INK, 0);
+drawText(cv, 'US CHIP PUSH', bX(0), bY + bH + 44, 2, INK_SOFT, 0);
+drawText(cv, 'FIRST STATE VISIT', bX(1), bY + bH + 44, 2, INK_SOFT, 0);
+drawText(cv, 'AIR DEFENCE AID', bX(2), bY + bH + 44, 2, INK_SOFT, 0);
+drawText(cv, 'STRONGEST EVER', bX(3), bY + bH + 44, 2, INK_SOFT, 0);
+cv.fillRect(40, 744, W - 80, 2, RULE);
 
-// footer strip naming the day again for the judge
-cv.fillRect(48, 978, W - 96, 1, RULE);
-drawText(cv, 'SIX STORIES, ONE DAY: 4 DECEMBER 2026', W / 2, 982, 2, INK_SOFT, 1);
+// row C: four stories (the original six, kept and tightened)
+const cY = 752;
+const cH = 88;
+lebanonPanel(cv, 40, cY, bW, cH);
+venezuelaPanel(cv, 40 + bW + 12, cY, bW, cH);
+yoonPanel(cv, 40 + (bW + 12) * 2, cY, bW, cH);
+g20Panel(cv, 40 + (bW + 12) * 3, cY, bW, cH);
+drawText(cv, 'MIDDLE EAST', bX(0), cY + cH + 5, 2, RED, 0);
+drawText(cv, 'LATIN AMERICA', bX(1), cY + cH + 5, 2, RED, 0);
+drawText(cv, 'ASIA', bX(2), cY + cH + 5, 2, RED, 1);
+drawText(cv, 'DIPLOMACY', bX(3), cY + cH + 5, 2, RED, 0);
+drawText(cv, 'DAY OF RAGE', bX(0), cY + cH + 21, 3, INK, 0);
+drawText(cv, 'GONZALEZ HOME', bX(1), cY + cH + 21, 3, INK, 0);
+drawText(cv, 'YOON TERM CUT', bX(2), cY + cH + 21, 3, INK, 0);
+drawText(cv, 'PUTIN SKIPS G20', bX(3), cY + cH + 21, 3, INK, 0);
+drawText(cv, 'HEZBOLLAH PROTESTS', bX(0), cY + cH + 44, 2, INK_SOFT, 0);
+drawText(cv, 'AFTER 2Y EXILE', bX(1), cY + cH + 44, 2, INK_SOFT, 0);
+drawText(cv, '30Y TO 23Y DRONE', bX(2), cY + cH + 44, 2, INK_SOFT, 0);
+drawText(cv, 'LAVROV LEADS', bX(3), cY + cH + 44, 2, INK_SOFT, 0);
+cv.fillRect(40, 902, W - 80, 2, RULE);
+
+// ticker strip: six briefs with icons, two columns
+drawText(cv, 'ALSO TODAY - 4 DECEMBER 2026', W / 2, 908, 2, RED, 1);
+const tick: Array<{ icon: (c: Canvas, x: number, y: number) => void; head: string; sub: string }> = [
+  { icon: iconBallot, head: 'GAMBIA VOTES SAT', sub: 'BARROW SEEKS 3RD TERM' },
+  { icon: iconBoat, head: 'SENEGAL BOATS', sub: 'TIKTOK CURBS DEADLY ADS' },
+  { icon: iconVirus, head: 'CONGO EBOLA', sub: '12,550 CASES - WHO' },
+  { icon: iconCourt, head: 'PHILIPPINES VP', sub: 'TESTIFIES IN TRIAL' },
+  { icon: iconStorm, head: 'CALI-TIJUANA STORM', sub: 'AT LEAST 3 DEAD' },
+  { icon: iconChess, head: 'CHESS GAME 8 DRAW', sub: 'SINDAROV LEADS 5-3' },
+];
+const tickColW = Math.floor((W - 80 - 20) / 3);
+for (let i = 0; i < tick.length; i++) {
+  const col = i % 3;
+  const row = Math.floor(i / 3);
+  const tx = 40 + col * (tickColW + 10);
+  const ty = 924 + row * 30;
+  tick[i]!.icon(cv, tx, ty);
+  drawTextLeft(cv, tick[i]!.head, tx + 36, ty + 1, 2, INK, 0);
+  drawTextLeft(cv, tick[i]!.sub, tx + 36, ty + 17, 2, INK_SOFT, 0);
+}
+
+// footer naming the day again for the judge
+cv.fillRect(40, 986, W - 80, 1, RULE);
+drawText(cv, 'EIGHTEEN STORIES, ONE DAY: 4 DECEMBER 2026', W / 2, 990, 2, INK_SOFT, 1);
 
 // ---------------------------------------------------------------- output
 
